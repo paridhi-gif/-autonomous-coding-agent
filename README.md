@@ -2,6 +2,13 @@
 
 An AI-powered Python coding agent built using **Ollama, FastAPI, Python, and Pyodide**. It generates Python code from natural-language instructions, executes it in a browser-based Python runtime, captures execution errors, and supports iterative code correction with a maximum of three attempts.
 
+## Application Demo
+
+The following screenshot demonstrates successful code generation,
+browser-based execution, and error recovery.
+
+![Autonomous Coding Agent Recovery Demo](screenshots/recovery-demo.webp)
+
 ## Features
 
 - Local LLM integration using Ollama (`llama3.2:1b`).
