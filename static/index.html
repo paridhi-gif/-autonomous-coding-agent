@@ -1,0 +1,329 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autonomous Coding Agent</title>
+
+<style>
+body {
+    margin: 0;
+    padding: 35px;
+    background: #101827;
+    color: #f8fafc;
+    font-family: Arial, sans-serif;
+}
+.container { max-width: 850px; margin: auto; }
+textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 14px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    background: #1e293b;
+    color: white;
+    border: 1px solid #475569;
+    font-size: 15px;
+}
+button {
+    margin: 15px 8px 0 0;
+    padding: 12px 22px;
+    background: #6366f1;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+}
+button:disabled { opacity: .5; cursor: wait; }
+pre {
+    padding: 18px;
+    background: #1e293b;
+    border-radius: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.panel { margin-top: 25px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+    <h1>Autonomous Coding Agent</h1>
+    <p>Powered by Ollama and browser-based Python execution</p>
+
+    <textarea id="task" placeholder="Enter your Python coding task..."></textarea>
+
+    <br>
+    <button id="runButton" onclick="startAgent()">Generate and Run</button>
+    <button id="benchmarkButton" onclick="runBenchmark()">Run 10-Task Benchmark</button>
+
+    <div class="panel">
+        <h3>Status</h3>
+        <pre id="status">Ready</pre>
+    </div>
+
+    <div class="panel">
+        <h3>Generated Python Code</h3>
+        <pre id="code">No code generated yet.</pre>
+    </div>
+
+    <div class="panel">
+        <h3>Execution Output</h3>
+        <pre id="output">Waiting for execution...</pre>
+    </div>
+
+    <div class="panel">
+        <h3>Benchmark Results</h3>
+        <pre id="benchmarkResults">No benchmark run yet.</pre>
+    </div>
+</div>
+
+<script>
+function generateCode(task, error = "") {
+    return fetch("/generate", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({task, error})
+    }).then(async response => {
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Code generation failed.");
+        }
+        return data;
+    });
+}
+
+function runInWorker(code, timeout = 60000) {
+    return new Promise(resolve => {
+        const worker = new Worker("/static/worker.js");
+        let finished = false;
+        let output = "";
+
+        const timer = setTimeout(() => {
+            if (finished) return;
+            finished = true;
+            worker.terminate();
+            resolve({success: false, error: "Execution timed out.", output});
+        }, timeout);
+
+        worker.onmessage = event => {
+            const data = event.data;
+
+            if (data.type === "stdout" || data.type === "stderr") {
+                output += data.text;
+                document.getElementById("output").textContent = output;
+            }
+
+            if (data.type === "complete" && !finished) {
+                finished = true;
+                clearTimeout(timer);
+                worker.terminate();
+                resolve({...data, output});
+            }
+        };
+
+        worker.onerror = event => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            worker.terminate();
+            resolve({
+                success: false,
+                error: event.message || "Worker failed.",
+                output
+            });
+        };
+
+        worker.postMessage({code});
+    });
+}
+
+function normalizeOutput(value) {
+    return value.trim().replace(/\r\n/g, "\n");
+}
+
+async function startAgent() {
+    const task = document.getElementById("task").value.trim();
+    const status = document.getElementById("status");
+    const codeBox = document.getElementById("code");
+    const output = document.getElementById("output");
+    const button = document.getElementById("runButton");
+
+    if (!task) {
+        alert("Enter a coding task first.");
+        return;
+    }
+
+    button.disabled = true;
+    document.getElementById("benchmarkButton").disabled = true;
+    output.textContent = "";
+
+    const recoveryTest = task.startsWith("RECOVERY_TEST:");
+    const actualTask = recoveryTest
+        ? task.slice("RECOVERY_TEST:".length).trim()
+        : task;
+
+    try {
+        let error = "";
+
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            status.textContent = `Attempt ${attempt}/3: Generating code...`;
+
+            let code;
+
+            if (recoveryTest && attempt === 1) {
+                code = "print(wrong_value)";
+            } else {
+                const result = await generateCode(actualTask, error);
+                code = result.code;
+            }
+
+            codeBox.textContent = code;
+            output.textContent = "";
+
+            status.textContent = `Attempt ${attempt}/3: Executing...`;
+            const result = await runInWorker(code);
+
+            if (result.success) {
+                status.textContent = `Success on attempt ${attempt}!`;
+                return;
+            }
+
+            error = result.error || "Execution failed.";
+            status.textContent = `Attempt ${attempt} failed: ${error}`;
+        }
+
+        status.textContent = `Stopped after 3 attempts. ${error}`;
+
+    } catch (error) {
+        status.textContent = "Error: " + error.message;
+    } finally {
+        button.disabled = false;
+        document.getElementById("benchmarkButton").disabled = false;
+    }
+}
+
+async function runBenchmark() {
+    const status = document.getElementById("status");
+    const codeBox = document.getElementById("code");
+    const output = document.getElementById("output");
+    const resultsBox = document.getElementById("benchmarkResults");
+    const runButton = document.getElementById("runButton");
+    const benchmarkButton = document.getElementById("benchmarkButton");
+
+    runButton.disabled = true;
+    benchmarkButton.disabled = true;
+
+    const results = [];
+
+    try {
+        const response = await fetch("/benchmark-tasks");
+        if (!response.ok) throw new Error("Could not load tasks.json.");
+
+        const tasks = await response.json();
+
+        for (let i = 0; i < tasks.length; i++) {
+            const item = tasks[i];
+            let error = "";
+            let passed = false;
+            let attempts = 0;
+            let actualOutput = "";
+            let finalCode = "";
+
+            status.textContent =
+                `Benchmark ${i + 1}/${tasks.length}: ${item.task}`;
+
+            for (let attempt = 1; attempt <= 3; attempt++) {
+                attempts = attempt;
+                status.textContent =
+                    `Task ${item.id}: generation attempt ${attempt}/3`;
+
+                const generated = await generateCode(item.task, error);
+                finalCode = generated.code;
+                codeBox.textContent = finalCode;
+                output.textContent = "";
+
+                const execution = await runInWorker(finalCode);
+                actualOutput = execution.output || "";
+
+                if (!execution.success) {
+                    error = execution.error || "Execution failed.";
+                    continue;
+                }
+
+                if (
+                    normalizeOutput(actualOutput) ===
+                    normalizeOutput(item.expected_output)
+                ) {
+                    passed = true;
+                    break;
+                }
+
+                error =
+                    "Output mismatch. Expected: " +
+                    item.expected_output +
+                    ". Actual: " +
+                    actualOutput;
+            }
+
+            results.push({
+                id: item.id,
+                task: item.task,
+                passed,
+                attempts,
+                recovery: passed && attempts > 1,
+                expected: item.expected_output,
+                actual: actualOutput,
+                code: finalCode
+            });
+
+            resultsBox.textContent = results.map(result =>
+                `Task ${result.id}: ${result.passed ? "PASS" : "FAIL"} ` +
+                `| Attempts: ${result.attempts}`
+            ).join("\n");
+
+            status.textContent =
+                `Completed task ${i + 1} of ${tasks.length}`;
+        }
+
+        const passed = results.filter(r => r.passed).length;
+        const recovered = results.filter(r => r.recovery).length;
+        const failed = results.length - passed;
+
+        const summary = {
+            total_tasks: results.length,
+            passed,
+            failed,
+            execution_accuracy:
+                (passed / results.length * 100).toFixed(1) + "%",
+            recovered_with_retries: recovered,
+            details: results
+        };
+
+        resultsBox.textContent =
+            JSON.stringify(summary, null, 2);
+
+        const saveResponse = await fetch("/save-benchmark-results", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(summary)
+        });
+
+        if (!saveResponse.ok) {
+            throw new Error("Benchmark ran, but results could not be saved.");
+        }
+
+        status.textContent =
+            `Benchmark complete: ${passed}/${results.length} passed.`;
+
+    } catch (error) {
+        status.textContent = "Benchmark error: " + error.message;
+    } finally {
+        runButton.disabled = false;
+        benchmarkButton.disabled = false;
+    }
+}
+</script>
+</body>
+</html>

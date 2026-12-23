@@ -1,0 +1,62 @@
+[
+    {
+        "id":  1,
+        "task":  "Print the sum of 15 and 25.",
+        "expected_output":  "40",
+        "category":  "arithmetic"
+    },
+    {
+        "id":  2,
+        "task":  "Calculate the average of 10, 20 and 30.",
+        "expected_output":  "20.0",
+        "category":  "arithmetic"
+    },
+    {
+        "id":  3,
+        "task":  "Calculate the factorial of 5.",
+        "expected_output":  "120",
+        "category":  "recursion"
+    },
+    {
+        "id":  4,
+        "task":  "Print the reverse of the string hello.",
+        "expected_output":  "olleh",
+        "category":  "strings"
+    },
+    {
+        "id":  5,
+        "task":  "Print all even numbers between 1 and 10 as a Python list on one line.",
+        "expected_output":  "[2, 4, 6, 8, 10]",
+        "category":  "loops"
+    },
+    {
+        "id":  6,
+        "task":  "Find the largest number in the list [4, 9, 2, 15, 7].",
+        "expected_output":  "15",
+        "category":  "lists"
+    },
+    {
+        "id":  7,
+        "task":  "Count the vowels in the word autonomous.",
+        "expected_output":  "6",
+        "category":  "strings"
+    },
+    {
+        "id":  8,
+        "task":  "Calculate the square of 12.",
+        "expected_output":  "144",
+        "category":  "arithmetic"
+    },
+    {
+        "id":  9,
+        "task":  "Sort the list [5, 2, 8, 1, 3] in ascending order.",
+        "expected_output":  "[1, 2, 3, 5, 8]",
+        "category":  "lists"
+    },
+    {
+        "id":  10,
+        "task":  "Check whether 17 is a prime number.",
+        "expected_output":  "True",
+        "category":  "logic"
+    }
+]
