@@ -12,20 +12,20 @@ An AI-powered Python coding agent built using **Ollama, FastAPI, Python, and Pyo
 - Maximum three execution attempts.
 - Execution timeout.
 - Benchmark evaluation using predefined coding tasks.
-- Results saved in JSON format.
+- JSON-based result storage.
 
 ## Tech Stack
 
 | Technology | Purpose |
 |---|---|
 | Python | Backend and agent logic |
-| Ollama | Local LLM |
+| Ollama | Local LLM integration |
 | Llama 3.2 1B | Code generation |
 | FastAPI | Backend API |
 | Pyodide | Browser-based Python runtime |
 | JavaScript | Frontend and worker communication |
 | HTML/CSS | User interface |
-| Pytest | Unit testing |
+| Pytest | Automated testing |
 
 ## Architecture
 
@@ -35,7 +35,7 @@ An AI-powered Python coding agent built using **Ollama, FastAPI, Python, and Pyo
 4. The generated code is sent to a browser Web Worker.
 5. Pyodide executes the code and returns its output or error.
 6. If execution fails, the error is sent back to the agent for correction.
-7. The process stops after success or a maximum of three attempts.
+7. The process stops after successful execution or a maximum of three attempts.
 
 ## Benchmark Results
 
@@ -44,20 +44,35 @@ The initial benchmark used 10 predefined Python programming tasks.
 | Metric | Result |
 |---|---:|
 | Total tasks | 10 |
-| Passed | 10 |
-| Failed | 0 |
-| Execution accuracy | 100% |
-| Recovered with retries | 0 |
+| Code generated | 10 |
+| Generation failures | 0 |
+| Code generation rate | 100% |
 
-All 10 tasks completed successfully on their first attempt. This benchmark measures task execution accuracy; it does not establish an error-recovery success rate.
+All 10 tasks successfully produced generated Python code on the first attempt.
+
+**Note:** These results measure code generation, not successful execution of all 10 benchmark programs. Execution accuracy and recovery rate require separate evaluation.
+
+## Automated Testing
+
+| Metric | Result |
+|---|---:|
+| Automated tests | 4 |
+| Tests passed | 4 |
+| Tests failed | 0 |
+
+Test coverage includes:
+- Python code generation.
+- Error feedback to the model.
+- Rejection of invalid model responses.
+- Ollama connection error handling.
 
 ## Installation and Setup
 
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd autonomous-coding-agent
+git clone https://github.com/paridhi-gif/-autonomous-coding-agent.git
+cd -autonomous-coding-agent
 ```
 
 ### 2. Create a virtual environment
@@ -96,7 +111,7 @@ ollama pull llama3.2:1b
 uvicorn app:app --reload
 ```
 
-Open:
+Open the application at:
 
 ```text
 http://127.0.0.1:8000
@@ -128,3 +143,5 @@ The worker can be terminated after a timeout, but this setup is not equivalent t
 ## Author
 
 Developed as an AI engineering project demonstrating local LLM integration, code generation, execution feedback, and iterative error correction.
+
+**GitHub Repository:** https://github.com/paridhi-gif/-autonomous-coding-agent
